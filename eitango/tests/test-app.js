@@ -436,8 +436,8 @@ function check(name, ok, detail) {
     !sameMeaning("（数えられる）たくさんの", "（数えられない）たくさんの") && sameMeaning("（数えられる）たくさんの", "たくさんの")));
 
   await p.click('.tab[data-view="settings"]');
-  const packBtn = (g) => p.locator(".pack-row").nth(g - 1).locator("button");
-  check("単語セットは学年ごと", (await p.locator(".pack-row").count()) === 3);
+  const packBtn = (g) => p.locator(`.pack-row[data-pack="g${g}"] button`);
+  check("単語セットは基本と学年ごと", (await p.locator(".pack-row").count()) === 4);
   await packBtn(1).click();
   const n1 = await p.evaluate(() => WORD_BANK[1].length);
   check("1年の単語を追加", (await p.evaluate(() => db.words.length)) === 10 + n1 && (await p.textContent("#pack-result")).includes(`${n1}語 追加`));
@@ -454,6 +454,23 @@ function check(name, ok, detail) {
     return w.ja === "おとずれる（自分の訳）" && w.grade === 2 && w.example === "I visited Nara last summer.";
   }));
   check("すでにあった単語を知らせる", (await p.textContent("#pack-result")).includes("すでにあった 1語"));
+
+  // 基本の単語（1年あつかい、複数形は別の単語）
+  const nBefore = await p.evaluate(() => db.words.length);
+  await p.click('.pack-row[data-pack="basic"] button');
+  const nBasic = await p.evaluate(() => BASIC_WORDS.length);
+  check("基本の単語を追加", (await p.evaluate(() => db.words.length)) === nBefore + nBasic
+    && (await p.textContent("#pack-result")).startsWith(`基本の単語（小学校で習う単語）を ${nBasic}語 追加`), await p.textContent("#pack-result"));
+  check("基本の単語は1年", await p.evaluate(() =>
+    ["twelve", "Wednesday", "February", "men", "children"].every((e) => db.words.find((w) => w.en === e).grade === 1)));
+  check("複数形は別の単語", await p.evaluate(() => {
+    const men = db.words.find((w) => w.en === "men"), man = db.words.find((w) => w.en === "man");
+    return men && man && men.id !== man.id && men.ja === "男の人たち（man の複数形）";
+  }));
+  check("単数と複数は同じ意味にしない", await p.evaluate(() => {
+    const teeth = db.words.find((w) => w.en === "teeth");
+    return !synonymAnswer("tooth", teeth, db.words) && !synonymAnswer("man", db.words.find((w) => w.en === "men"), db.words);
+  }));
 
   await p.click('.tab[data-view="home"]');
   await p.click('#grade-filter [data-grade="2"]');
@@ -474,25 +491,25 @@ function check(name, ok, detail) {
 
   await p.click('.tab[data-view="words"]');
   await p.click('#words-grade [data-grade="1"]');
-  check("単語帳を学年でしぼる", (await p.textContent("#words-count")) === `${7 + n1} 件`, await p.textContent("#words-count"));
+  check("単語帳を学年でしぼる", (await p.textContent("#words-count")) === `${7 + n1 + nBasic} 件`, await p.textContent("#words-count"));
   check("学年を表示", (await p.locator(".grade-chip").first().textContent()) === "1年");
   await p.click("#words-add");
   check("追加は選んでいる学年で始まる", await p.evaluate(() => editGrade === 1));
-  await p.fill("#edit-en", "pencil");
-  await p.fill("#edit-ja", "えんぴつ");
+  await p.fill("#edit-en", "crayon");
+  await p.fill("#edit-ja", "クレヨン");
   await p.click('#edit-grade [data-grade="3"]');
   await p.click('#edit-form button[type="submit"]');
-  check("学年を登録", await p.evaluate(() => db.words.find((w) => w.en === "pencil").grade === 3));
+  check("学年を登録", await p.evaluate(() => db.words.find((w) => w.en === "crayon").grade === 3));
   await p.click("#edit-cancel");
 
   const csv6 = path.join(tmp, "six.csv");
-  fs.writeFileSync(csv6, "英語,日本語訳,種類,例文,例文の訳,学年\r\neraser,消しゴム,単語,,,中2\r\n");
+  fs.writeFileSync(csv6, "英語,日本語訳,種類,例文,例文の訳,学年\r\nstapler,ホッチキス,単語,,,中2\r\n");
   await p.click('.tab[data-view="settings"]');
   await p.setInputFiles("#csv-file", csv6);
   await p.waitForTimeout(200);
-  check("CSVの6列目は学年", await p.evaluate(() => db.words.find((w) => w.en === "eraser").grade === 2));
+  check("CSVの6列目は学年", await p.evaluate(() => db.words.find((w) => w.en === "stapler").grade === 2));
   const [dl6] = await Promise.all([p.waitForEvent("download"), p.click("#csv-export")]);
-  check("書き出しにも学年", fs.readFileSync(await dl6.path(), "utf8").includes("eraser,消しゴム,単語,,,2年"));
+  check("書き出しにも学年", fs.readFileSync(await dl6.path(), "utf8").includes("stapler,ホッチキス,単語,,,2年"));
 
   // --- 日付の切りかわり（朝4時）---
   const day = await p.evaluate(() => [
