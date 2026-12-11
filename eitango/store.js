@@ -1,7 +1,9 @@
 // 単語と記録はすべて、この端末の localStorage に保存する。外へは送らない。
 const STORE_KEY = "eitango-v1";
 const TYPE_LABEL = { word: "単語", idiom: "熟語" };
-const GRADES = [1, 2, 3];
+// 学年。1〜3 は中学の学年、ELEMENTARY は小学校で習う単語、0 は学年なし
+const ELEMENTARY = -1;
+const GRADES = [ELEMENTARY, 1, 2, 3];
 
 const DEFAULT_SETTINGS = {
   autoSpeak: true, // カードを出したときに読み上げる
@@ -57,7 +59,7 @@ function makeWord(en, ja, type, example, exampleJa, grade) {
     type: type === "idiom" ? "idiom" : "word",
     example: (example || "").trim(),
     exampleJa: (exampleJa || "").trim(), // 例文の訳
-    grade: GRADES.includes(grade) ? grade : 0, // 学年（1〜3）。0 は学年なし
+    grade: GRADES.includes(grade) ? grade : 0, // 学年（GRADES のどれか）。0 は学年なし
     createdAt: Date.now(),
     // 学習の進み具合（srs.js）。due が null のあいだは未学習
     level: 0,
@@ -212,13 +214,16 @@ async function checkStorage() {
   return restored;
 }
 
-// 「1年」「中1」「1」などを 1 に。読めなければ 0（学年なし）
+// 「1年」「中1」「1」などを 1 に、「小学生」「小学校」を ELEMENTARY に。読めなければ 0（学年なし）
 function parseGrade(s) {
-  const m = String(s ?? "").normalize("NFKC").match(/[123]/);
+  const t = String(s ?? "").normalize("NFKC");
+  if (t.includes("小")) return ELEMENTARY;
+  const m = t.match(/[123]/);
   return m ? Number(m[0]) : 0;
 }
 
 function gradeLabel(g) {
+  if (g === ELEMENTARY) return "小学生";
   return g ? `${g}年` : "";
 }
 

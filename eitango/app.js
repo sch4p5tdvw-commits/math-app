@@ -76,9 +76,9 @@ function renderHome() {
       ? log.count > 0
         ? "今日の目標クリア！ 🎉"
         : g
-          ? `${g}年の単語は今日の分がありません`
+          ? `${gradeLabel(g)}の単語は今日の分がありません`
           : "今日の分はありません。単語を追加しよう"
-      : `${g ? `${g}年 ` : ""}今日の残り：復習 <b>${review.length}</b>語 ＋ 新しい単語 <b>${fresh.length}</b>語`;
+      : `${g ? `${gradeLabel(g)} ` : ""}今日の残り：復習 <b>${review.length}</b>語 ＋ 新しい単語 <b>${fresh.length}</b>語`;
   const note = $("streak-note");
   note.hidden = !(streak > 0 && log.count === 0);
   note.textContent = `今日も学習すると ${streak + 1}日連続！`;
@@ -164,7 +164,7 @@ function startSession(mode) {
     const g = db.settings.gradeFilter;
     if (db.words.length === 0) alert(EMPTY_SCOPE_MSG.all);
     else if (g && !db.words.some((w) => w.grade === g)) {
-      alert(`${g}年の単語がありません。「設定」の「学年別の単語セット」から追加できます。`);
+      alert(`${gradeLabel(g)}の単語がありません。「設定」の「学年別の単語セット」から追加できます。`);
     } else alert(EMPTY_SCOPE_MSG[scope]);
     return;
   }
@@ -799,19 +799,19 @@ $("edit-delete").addEventListener("click", () => {
 // ---------------------------------------------------------------
 // 設定・CSV
 // ---------------------------------------------------------------
-// 学年別の単語セットを単語帳に入れる。すでにある英語は、自分で直した訳や例文を
+// 単語セットを単語帳に入れる。すでにある英語は、自分で直した訳や例文を
 // 上書きせず、学年と空いている例文だけをうめる。新しい単語は一覧の順に出る。
-function addWordPack(grade) {
+function addWordPack(pack) {
   const result = { added: 0, kept: 0 };
   const base = Date.now();
-  WORD_BANK[grade].forEach(([en, ja, type, example, exampleJa], i) => {
+  pack.words.forEach(([en, ja, type, example, exampleJa], i) => {
     const found = findWordByEn(en, null);
     if (found) {
-      if (!found.grade) found.grade = grade;
+      if (!found.grade) found.grade = pack.grade;
       if (!found.example) Object.assign(found, { example, exampleJa });
       result.kept++;
     } else {
-      const w = makeWord(en, ja, type, example, exampleJa, grade);
+      const w = makeWord(en, ja, type, example, exampleJa, pack.grade);
       w.createdAt = base + i;
       db.words.push(w);
       result.added++;
@@ -824,20 +824,22 @@ function addWordPack(grade) {
 function renderPacks() {
   const box = $("pack-list");
   box.innerHTML = "";
-  for (const g of GRADES) {
-    const total = WORD_BANK[g].length;
-    const have = WORD_BANK[g].filter(([en]) => findWordByEn(en, null)).length;
+  for (const pack of WORD_PACKS) {
+    const total = pack.words.length;
+    const have = pack.words.filter(([en]) => findWordByEn(en, null)).length;
     const row = document.createElement("div");
     row.className = "pack-row";
+    row.dataset.pack = pack.key;
     row.innerHTML = `
-      <span class="pack-name"><b>${g}年</b>の単語・熟語（${total}語）</span>
+      <span class="pack-name">${pack.title}（${total}語）</span>
       <button type="button" class="btn ${have === total ? "" : "btn-primary"}" ${have === total ? "disabled" : ""}>
         ${have === total ? "追加ずみ" : have ? `残り${total - have}語を追加` : "追加する"}
       </button>`;
     row.querySelector("button").addEventListener("click", () => {
-      const r = addWordPack(g);
+      const r = addWordPack(pack);
+      const name = pack.title.replace(/<[^>]+>/g, "");
       $("pack-result").textContent =
-        `${g}年の単語を ${r.added}語 追加しました。` + (r.kept ? `（すでにあった ${r.kept}語 はそのまま）` : "");
+        `${name}を ${r.added}語 追加しました。` + (r.kept ? `（すでにあった ${r.kept}語 はそのまま）` : "");
       $("pack-result").hidden = false;
       renderPacks();
     });
