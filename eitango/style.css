@@ -476,6 +476,8 @@ textarea.input { resize: vertical; }
 .range { width: 100%; height: 40px; accent-color: var(--primary); }
 
 .seg-grade { margin-bottom: 14px; }
+/* 学年は5つ並ぶので、文字を少し小さくして1行に収める */
+.seg-grade .seg-btn, #words-grade .seg-btn, #edit-grade .seg-btn { white-space: nowrap; padding: 0 2px; font-size: 0.95rem; }
 #words-grade .seg-btn { min-height: 40px; }
 .word-meta { grid-area: st; display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .word-meta .word-status { margin-top: 0; }

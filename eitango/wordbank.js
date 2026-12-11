@@ -300,8 +300,8 @@ const WORD_BANK = {
   ],
 };
 
-// 基本の単語。小学校で習う単語のうち、入試でつづりを書けるようにしておきたいもの
-// （数・序数・曜日・月・季節・人と家族・体・色・身の回りの物・食べ物・天気など）。1年あつかい。
+// 小学生の単語。小学校で習う単語のうち、入試でつづりを書けるようにしておきたいもの
+// （数・序数・曜日・月・季節・人と家族・体・色・身の回りの物・食べ物・天気など）。学年は「小学生」。
 // 複数形が特別な単語（men, women, children, people, feet, teeth, parents）は別の単語にして、
 // 訳に「（man の複数形）」のように書く。単数のほうにも補足をつけておき、同じ意味あつかいにしない。
 const BASIC_WORDS = [
@@ -474,7 +474,7 @@ const BASIC_WORDS = [
 
 // 設定の「学年別の単語セット」に並べる順
 const WORD_PACKS = [
-  { key: "basic", grade: 1, title: "<b>基本の単語</b>（小学校で習う単語）", words: BASIC_WORDS },
+  { key: "basic", grade: ELEMENTARY, title: "<b>小学生</b>の単語（小学校で習う単語）", words: BASIC_WORDS },
   { key: "g1", grade: 1, title: "<b>1年</b>の単語・熟語", words: WORD_BANK[1] },
   { key: "g2", grade: 2, title: "<b>2年</b>の単語・熟語", words: WORD_BANK[2] },
   { key: "g3", grade: 3, title: "<b>3年</b>の単語・熟語", words: WORD_BANK[3] },

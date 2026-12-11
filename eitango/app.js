@@ -76,9 +76,9 @@ function renderHome() {
       ? log.count > 0
         ? "今日の目標クリア！ 🎉"
         : g
-          ? `${g}年の単語は今日の分がありません`
+          ? `${gradeLabel(g)}の単語は今日の分がありません`
           : "今日の分はありません。単語を追加しよう"
-      : `${g ? `${g}年 ` : ""}今日の残り：復習 <b>${review.length}</b>語 ＋ 新しい単語 <b>${fresh.length}</b>語`;
+      : `${g ? `${gradeLabel(g)} ` : ""}今日の残り：復習 <b>${review.length}</b>語 ＋ 新しい単語 <b>${fresh.length}</b>語`;
   const note = $("streak-note");
   note.hidden = !(streak > 0 && log.count === 0);
   note.textContent = `今日も学習すると ${streak + 1}日連続！`;
@@ -164,7 +164,7 @@ function startSession(mode) {
     const g = db.settings.gradeFilter;
     if (db.words.length === 0) alert(EMPTY_SCOPE_MSG.all);
     else if (g && !db.words.some((w) => w.grade === g)) {
-      alert(`${g}年の単語がありません。「設定」の「学年別の単語セット」から追加できます。`);
+      alert(`${gradeLabel(g)}の単語がありません。「設定」の「学年別の単語セット」から追加できます。`);
     } else alert(EMPTY_SCOPE_MSG[scope]);
     return;
   }
@@ -831,7 +831,7 @@ function renderPacks() {
     row.className = "pack-row";
     row.dataset.pack = pack.key;
     row.innerHTML = `
-      <span class="pack-name">${pack.title}（${total}語）${pack.key === "basic" ? "<br><small>1年として出ます</small>" : ""}</span>
+      <span class="pack-name">${pack.title}（${total}語）</span>
       <button type="button" class="btn ${have === total ? "" : "btn-primary"}" ${have === total ? "disabled" : ""}>
         ${have === total ? "追加ずみ" : have ? `残り${total - have}語を追加` : "追加する"}
       </button>`;

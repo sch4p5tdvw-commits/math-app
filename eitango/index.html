@@ -43,6 +43,7 @@
         <p class="field-label field-label-top">学年</p>
         <div class="seg seg-grade" id="grade-filter">
           <button type="button" class="seg-btn is-on" data-grade="0">すべて</button>
+          <button type="button" class="seg-btn" data-grade="-1">小学生</button>
           <button type="button" class="seg-btn" data-grade="1">1年</button>
           <button type="button" class="seg-btn" data-grade="2">2年</button>
           <button type="button" class="seg-btn" data-grade="3">3年</button>
@@ -187,6 +188,7 @@
         </div>
         <div class="seg" id="words-grade">
           <button type="button" class="seg-btn is-on" data-grade="0">全学年</button>
+          <button type="button" class="seg-btn" data-grade="-1">小学生</button>
           <button type="button" class="seg-btn" data-grade="1">1年</button>
           <button type="button" class="seg-btn" data-grade="2">2年</button>
           <button type="button" class="seg-btn" data-grade="3">3年</button>
@@ -226,6 +228,7 @@
           <span class="field-label">学年</span>
           <div class="seg" id="edit-grade">
             <button type="button" class="seg-btn is-on" data-grade="0">なし</button>
+            <button type="button" class="seg-btn" data-grade="-1">小学生</button>
             <button type="button" class="seg-btn" data-grade="1">1年</button>
             <button type="button" class="seg-btn" data-grade="2">2年</button>
             <button type="button" class="seg-btn" data-grade="3">3年</button>
@@ -259,7 +262,7 @@
         <h2 class="panel-title">CSVで一括登録・書き出し</h2>
         <p class="note">
           列は <b>英語, 日本語訳, 種類, 例文, 例文の訳, 学年</b> の順です。種類は「単語」か「熟語」（空欄ならスペース入りを熟語とみなします）。
-          例文・例文の訳・学年（1年／2年／3年）はなくてもかまいません。1行目が見出しでもそのまま読み込めます。
+          例文・例文の訳・学年（小学生／1年／2年／3年）はなくてもかまいません。1行目が見出しでもそのまま読み込めます。
         </p>
         <p class="note">同じ英語がすでにあるときは、訳・種類・例文を上書きします（例文の欄が空なら元の例文を残します。覚えた記録も残ります）。</p>
         <div class="btn-row">
@@ -274,7 +277,7 @@
         <h2 class="panel-title">学年別の単語セット</h2>
         <p class="note">
           中学校で習う基本の単語・熟語を、学年ごとに単語帳へ追加できます。
-          「基本の単語」は、数・曜日・月・家族・体・色など小学校で習う単語で、1年として出ます。
+          「小学生」は、数・曜日・月・家族・体・色など小学校で習う単語です。ホームで「小学生」を選ぶと出ます。
           このアプリ用に作ったもので、例文と例文の訳つきです。
           学年は文法を習う順番に合わせた目安なので、教科書とちがうときは単語の編集画面で直せます。
         </p>
