@@ -1,5 +1,81 @@
 // 単語と記録はすべて、この端末の localStorage に保存する。外へは送らない。
-const STORE_KEY = "eitango-v1";
+//
+// ユーザーごとに単語帳と記録を分けて持つ。最初のユーザー（複数ユーザーにする前からの記録）は
+// 前と同じ "eitango-v1" に、あとから足したユーザーは "eitango-v1:<id>" に保存する。
+// ユーザーの一覧と今のユーザーは USERS_KEY に置く。
+const FIRST_USER = "u1";
+const USERS_KEY = "eitango-users";
+
+function storeKeyFor(id) {
+  return id === FIRST_USER ? "eitango-v1" : `eitango-v1:${id}`;
+}
+
+function readUsers() {
+  try {
+    const data = JSON.parse(localStorage.getItem(USERS_KEY));
+    if (data && Array.isArray(data.list) && data.list.length) {
+      if (!data.list.some((u) => u.id === data.current)) data.current = data.list[0].id;
+      return data;
+    }
+  } catch (e) {
+    // 読めなければ最初のユーザーだけにする
+  }
+  return null;
+}
+
+function defaultUsers() {
+  return { list: [{ id: FIRST_USER, name: "ユーザー1" }], current: FIRST_USER, rev: 0 };
+}
+
+let users = readUsers() || defaultUsers();
+let STORE_KEY = storeKeyFor(users.current);
+
+function saveUsers() {
+  users.rev = (users.rev || 0) + 1;
+  const json = JSON.stringify(users);
+  try {
+    localStorage.setItem(USERS_KEY, json);
+  } catch (e) {
+    alert("保存できませんでした。端末の空き容量やブラウザの設定を確かめてください。");
+  }
+  idbPut(USERS_KEY, json).catch(() => {});
+}
+
+function currentUser() {
+  return users.list.find((u) => u.id === users.current);
+}
+
+// 今のユーザーを切りかえて、そのユーザーの単語帳と記録を読みこむ
+function switchUser(id) {
+  if (!users.list.some((u) => u.id === id)) return;
+  users.current = id;
+  saveUsers();
+  STORE_KEY = storeKeyFor(id);
+  db = loadDB();
+}
+
+function addUser(name) {
+  const id = "u" + newId();
+  users.list.push({ id, name });
+  saveUsers();
+  return id;
+}
+
+function renameUser(id, name) {
+  const u = users.list.find((x) => x.id === id);
+  if (!u) return;
+  u.name = name;
+  saveUsers();
+}
+
+// 今のユーザー以外を消す。そのユーザーの単語帳と記録（控えも）を消す
+function deleteUser(id) {
+  if (id === users.current || !users.list.some((u) => u.id === id)) return;
+  users.list = users.list.filter((u) => u.id !== id);
+  saveUsers();
+  localStorage.removeItem(storeKeyFor(id));
+  idbRequest("readwrite", (store) => store.delete(storeKeyFor(id))).catch(() => {});
+}
 const TYPE_LABEL = { word: "単語", idiom: "熟語" };
 // 学年。1〜3 は中学の学年、ELEMENTARY は小学校で習う単語、0 は学年なし
 const ELEMENTARY = -1;
@@ -136,7 +212,7 @@ function saveDB() {
     db.savedAt = Date.now();
     const json = JSON.stringify(db);
     localStorage.setItem(STORE_KEY, json);
-    idbPut(json).catch(() => {});
+    idbPut(STORE_KEY, json).catch(() => {});
   } catch (e) {
     alert("保存できませんでした。端末の空き容量やブラウザの設定を確かめてください。");
   }
@@ -172,12 +248,12 @@ function idbRequest(mode, run) {
   });
 }
 
-function idbPut(json) {
-  return idbRequest("readwrite", (store) => store.put(json, STORE_KEY));
+function idbPut(key, json) {
+  return idbRequest("readwrite", (store) => store.put(json, key));
 }
 
-function idbGet() {
-  return idbRequest("readonly", (store) => store.get(STORE_KEY));
+function idbGet(key) {
+  return idbRequest("readonly", (store) => store.get(key));
 }
 
 // 開いたときに1回だけ呼ぶ。端末に記録を消さないよう頼み（ホーム画面アプリでは毎回頼む必要がある）、
@@ -190,9 +266,27 @@ async function checkStorage() {
   } catch (e) {
     persisted = null;
   }
+  // ユーザーの一覧も、控えのほうが新しければもどす（今のユーザーが変わればその記録を読みこむ）
+  let usersRestored = false;
+  try {
+    const saved = JSON.parse((await idbGet(USERS_KEY)) || "null");
+    const lsUsers = readUsers();
+    if (saved && Array.isArray(saved.list) && saved.list.length && (!lsUsers || (saved.rev || 0) > (lsUsers.rev || 0))) {
+      users = saved;
+      if (!users.list.some((u) => u.id === users.current)) users.current = users.list[0].id;
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      if (storeKeyFor(users.current) !== STORE_KEY) {
+        STORE_KEY = storeKeyFor(users.current);
+        db = loadDB();
+      }
+      usersRestored = true;
+    }
+  } catch (e) {
+    usersRestored = false;
+  }
   let backup = null;
   try {
-    const json = await idbGet();
+    const json = await idbGet(STORE_KEY);
     if (json) {
       const data = JSON.parse(json);
       if (data && Array.isArray(data.words)) backup = normalizeDB(data);
@@ -209,9 +303,11 @@ async function checkStorage() {
     db = stored ? mergeDB(stored, backup) : backup;
     db.rev = Math.max(idbRev, lsRev || 0);
   }
-  db.diag = [...(db.diag || []), { at: Date.now(), ls: lsRev, idb: idbRev, persisted, restored }].slice(-30);
+  db.diag = [...(db.diag || []), { at: Date.now(), ls: lsRev, idb: idbRev, persisted, restored, usersRestored }].slice(-30);
   saveDB();
-  return restored;
+  // ユーザーの一覧に控えがなければ書いておく
+  if (!(await idbGet(USERS_KEY).catch(() => null))) idbPut(USERS_KEY, JSON.stringify(users)).catch(() => {});
+  return restored || usersRestored;
 }
 
 // 「1年」「中1」「1」などを 1 に、「小学生」「小学校」を ELEMENTARY に。読めなければ 0（学年なし）

@@ -437,7 +437,7 @@ function check(name, ok, detail) {
 
   await p.click('.tab[data-view="settings"]');
   const packBtn = (g) => p.locator(`.pack-row[data-pack="g${g}"] button`);
-  check("単語セットは基本と学年ごと", (await p.locator(".pack-row").count()) === 4);
+  check("単語セットは小学生と学年ごと", (await p.locator("#pack-list > .pack-row").count()) === 4);
   await packBtn(1).click();
   const n1 = await p.evaluate(() => WORD_BANK[1].length);
   check("1年の単語を追加", (await p.evaluate(() => db.words.length)) === 10 + n1 && (await p.textContent("#pack-result")).includes(`${n1}語 追加`));
@@ -631,7 +631,7 @@ function check(name, ok, detail) {
   const oldJson = await p.evaluate(() => localStorage.getItem(STORE_KEY));
   await studyCards(3);
   await p.waitForTimeout(200);
-  const revs = await p.evaluate(async () => [JSON.parse(localStorage.getItem(STORE_KEY)).rev, JSON.parse(await idbGet()).rev]);
+  const revs = await p.evaluate(async () => [JSON.parse(localStorage.getItem(STORE_KEY)).rev, JSON.parse(await idbGet(STORE_KEY)).rev]);
   check("控えにも同じ記録を書く", revs[0] === revs[1], JSON.stringify(revs));
   const reps = () => p.evaluate(() => db.words.reduce((n, w) => n + (w.reps || 0), 0));
   const repsNow = await reps();
@@ -660,6 +660,89 @@ function check(name, ok, detail) {
     await new Promise((r) => setTimeout(r, 100));
     return !(await checkStorage());
   }));
+  await p.click('.tab[data-view="home"]');
+
+  // --- 小学生の単語を分類ごとに追加 ---
+  await resetStorage(p);
+  await p.reload();
+  await p.evaluate(() => storageReady);
+  await p.click('.tab[data-view="settings"]');
+  const cats = await p.evaluate(() => BASIC_CATEGORIES.map((c) => [c.key, c.words.length]));
+  check("小学生の分類の行", (await p.locator(".pack-sub .pack-row").count()) === cats.length && cats.length >= 10);
+  check("すべての小学生の単語がどれかの分類に入る", await p.evaluate(() => {
+    const ens = BASIC_CATEGORIES.flatMap((c) => c.words.map((w) => w[0]));
+    return ens.length === BASIC_WORDS.length && new Set(ens).size === ens.length;
+  }));
+  const n0 = await p.evaluate(() => db.words.length);
+  await p.click('.pack-row[data-pack="basic:colors"] button');
+  check("分類ごとに追加（色）", (await p.evaluate(() => db.words.length)) === n0 + 9
+    && (await p.textContent("#pack-result")).startsWith("小学生の「色」を 9語 追加")
+    && (await p.evaluate(() => db.words.find((w) => w.en === "purple").grade === ELEMENTARY)),
+    await p.textContent("#pack-result"));
+  check("追加した分類は追加ずみ", (await p.textContent('.pack-row[data-pack="basic:colors"] button')).includes("追加ずみ"));
+  const nBasicAll = await p.evaluate(() => BASIC_WORDS.length);
+  check("まとめての行は残りの数", (await p.textContent('.pack-row[data-pack="basic"] button')).includes(`残り${nBasicAll - 9}語`));
+  await p.click('.pack-row[data-pack="basic"] button');
+  check("残りをまとめて追加", (await p.evaluate(() => db.words.length)) === n0 + nBasicAll
+    && (await p.textContent("#pack-result")).includes("すでにあった 9語")
+    && (await p.locator(".pack-sub .pack-row button:not([disabled])").count()) === 0);
+
+  // --- 複数のユーザー ---
+  // 前の版の記録（ユーザーの一覧がない）がそのまま最初のユーザーになる
+  await resetStorage(p);
+  await p.evaluate(() => {
+    const old = { version: 1, settings: {}, log: { "2026-11-30": { count: 3, newCount: 3, correct: 3, wrong: 0 } },
+      words: [makeWord("old word", "古い単語", "word")] };
+    old.words[0].due = "2026-12-01"; old.words[0].level = 1; old.words[0].reps = 3;
+    localStorage.setItem("eitango-v1", JSON.stringify(old));
+  });
+  await p.reload();
+  await p.evaluate(() => storageReady);
+  check("前の記録は最初のユーザーのまま", await p.evaluate(() =>
+    users.list.length === 1 && users.current === "u1" && STORE_KEY === "eitango-v1"
+    && db.words.length === 1 && db.words[0].en === "old word" && db.log["2026-11-30"].count === 3));
+  check("今のユーザーを上に出す", (await p.textContent("#user-name")) === "ユーザー1");
+  await p.click("#user-chip");
+  check("名前をタップするとユーザーの画面", await p.isVisible("#users-panel"));
+  await p.fill("#user-rename", "あね");
+  await p.click('#user-rename-form button[type="submit"]');
+  check("名前を変える", (await p.textContent("#user-name")) === "あね" && (await p.evaluate(() => currentUser().name === "あね")));
+  const firstJson = await p.evaluate(() => localStorage.getItem("eitango-v1"));
+
+  await p.fill("#user-add-name", "いもうと");
+  await p.click('#user-add-form button[type="submit"]');
+  await p.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+  check("新しいユーザーに切りかわる", (await p.textContent("#user-name")) === "いもうと" && (await p.isVisible("#view-home"))
+    && (await p.evaluate(() => users.list.length === 2 && STORE_KEY !== "eitango-v1")));
+  check("新しいユーザーはサンプルから", await p.evaluate(() =>
+    db.words.length === SAMPLE_WORDS.length && Object.values(db.log).every((d) => !d.count)));
+  await p.click('[data-scope="today"]');
+  await p.click('[data-mode="cards"]');
+  for (let i = 0; i < 2; i++) {
+    await p.click("#flashcard", { position: { x: 30, y: 60 } });
+    await p.click("#ans-known");
+  }
+  await p.click("#study-quit");
+  check("学習は新しいユーザーにだけ入る", (await p.textContent("#stat-today")) === "2"
+    && (await p.evaluate(() => localStorage.getItem("eitango-v1"))) === firstJson);
+
+  // 一覧が消えても控えからもどる
+  await p.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+  await p.evaluate(() => localStorage.removeItem(USERS_KEY));
+  await p.reload();
+  await p.evaluate(() => storageReady);
+  check("ユーザーの一覧も控えからもどす", await p.evaluate(() =>
+    users.list.map((u) => u.name).join(",") === "あね,いもうと" && currentUser().name === "いもうと" && db.log[todayStr()].count === 2));
+
+  await p.click('.tab[data-view="settings"]');
+  await p.click('.user-row:not(.is-current) [data-act="switch"]');
+  check("もとのユーザーにもどすと前の記録", (await p.textContent("#user-name")) === "あね"
+    && (await p.evaluate(() => db.words.length === 1 && db.log["2026-11-30"].count === 3)));
+  const imoutoKey = await p.evaluate(() => storeKeyFor(users.list[1].id));
+  await p.click('.tab[data-view="settings"]');
+  await p.click('.user-row:not(.is-current) [data-act="delete"]');
+  check("ほかのユーザーを削除", await p.evaluate((k) => users.list.length === 1 && localStorage.getItem(k) === null, imoutoKey));
+  check("今のユーザーは削除できない", (await p.locator('.user-row.is-current [data-act="delete"]').count()) === 0);
   await p.click('.tab[data-view="home"]');
 
   // --- オフライン ---

@@ -20,6 +20,7 @@
 <div class="app">
   <header class="topbar">
     <h1 class="topbar-title">英単語ノート</h1>
+    <button type="button" class="user-chip" id="user-chip" aria-label="ユーザーを切りかえる">👤 <span id="user-name"></span></button>
   </header>
 
   <main class="main">
@@ -258,6 +259,27 @@
 
     <!-- 設定 -->
     <section id="view-settings" class="view" hidden>
+      <div class="panel" id="users-panel">
+        <h2 class="panel-title">ユーザー</h2>
+        <p class="note">ユーザーごとに単語帳と学習の記録が分かれます。きょうだいなどで1台を使うときに追加してください。</p>
+        <ul class="user-list" id="user-list"></ul>
+        <form class="user-form" id="user-rename-form" autocomplete="off">
+          <label class="field">
+            <span class="field-label">今のユーザーの名前</span>
+            <input type="text" class="input" id="user-rename" maxlength="20" required>
+          </label>
+          <button type="submit" class="btn">名前を変える</button>
+        </form>
+        <form class="user-form" id="user-add-form" autocomplete="off">
+          <label class="field">
+            <span class="field-label">新しいユーザー</span>
+            <input type="text" class="input" id="user-add-name" maxlength="20" placeholder="名前" required>
+          </label>
+          <button type="submit" class="btn btn-primary">追加して切りかえる</button>
+        </form>
+        <p class="note">新しいユーザーは、サンプルの10語から始まります。単語は下の「学年別の単語セット」から追加できます。</p>
+      </div>
+
       <div class="panel">
         <h2 class="panel-title">CSVで一括登録・書き出し</h2>
         <p class="note">
@@ -277,7 +299,7 @@
         <h2 class="panel-title">学年別の単語セット</h2>
         <p class="note">
           中学校で習う基本の単語・熟語を、学年ごとに単語帳へ追加できます。
-          「小学生」は、数・曜日・月・家族・体・色など小学校で習う単語です。ホームで「小学生」を選ぶと出ます。
+          「小学生」は、数・曜日・月・家族・体・色など小学校で習う単語です。全部まとめても、下の分類ごとにも追加できます。ホームで「小学生」を選ぶと出ます。
           このアプリ用に作ったもので、例文と例文の訳つきです。
           学年は文法を習う順番に合わせた目安なので、教科書とちがうときは単語の編集画面で直せます。
         </p>
