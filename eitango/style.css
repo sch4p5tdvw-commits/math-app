@@ -44,6 +44,39 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   text-align: center;
 }
 .topbar-title { margin: 0; font-size: 1.15rem; letter-spacing: 0.05em; }
+.topbar { position: relative; }
+/* 今のユーザー。タップするとユーザーの切りかえ */
+.user-chip {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  max-width: 34%;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 6px 10px;
+  min-height: 32px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+}
+.user-row.is-current { border-color: var(--primary); background: #eef3fb; }
+.user-row-name { flex: 1; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+.user-row .btn { min-height: 44px; padding: 8px 12px; }
+.user-now { color: var(--primary); font-weight: 700; font-size: 0.9rem; }
+.user-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 
 .main {
   flex: 1;
@@ -500,6 +533,10 @@ textarea.input { resize: vertical; }
 }
 .pack-row .btn { min-height: 48px; flex: none; }
 .pack-row .btn:disabled { opacity: 0.6; }
+/* 小学生の分類。小学生の行の下に字下げして並べる */
+.pack-sub { display: grid; gap: 0; margin: -4px 0 4px 16px; border-left: 3px solid var(--line); padding-left: 10px; }
+.pack-sub .pack-row { padding: 6px 0; border-top: none; font-size: 0.95rem; }
+.pack-sub .pack-row .btn { min-height: 44px; padding: 8px 14px; }
 
 /* ---------- タブ ---------- */
 .tabbar {

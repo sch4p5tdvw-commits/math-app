@@ -24,6 +24,10 @@ const VIEWS = ["home", "study", "done", "words", "edit", "settings"];
 // 学習中はタブを隠して、まちがって画面を移らないようにする
 const FOCUS_VIEWS = ["study", "edit"];
 
+function renderUserChip() {
+  $("user-name").textContent = currentUser().name;
+}
+
 function show(view) {
   for (const v of VIEWS) $("view-" + v).hidden = v !== view;
   $("tabbar").hidden = FOCUS_VIEWS.includes(view);
@@ -34,6 +38,7 @@ function show(view) {
     clearTimeout(speakTimer);
     Speech.stop();
   }
+  renderUserChip();
   if (view === "home") renderHome();
   if (view === "words") renderWords();
   if (view === "settings") renderSettings();
@@ -821,34 +826,119 @@ function addWordPack(pack) {
   return result;
 }
 
+// 単語セット（または小学生の分類）1つぶんの行。name は追加したときの知らせに使う
+function packRow(pack, key, title, name) {
+  const total = pack.words.length;
+  const have = pack.words.filter(([en]) => findWordByEn(en, null)).length;
+  const row = document.createElement("div");
+  row.className = "pack-row";
+  row.dataset.pack = key;
+  row.innerHTML = `
+    <span class="pack-name">${title}（${total}語）</span>
+    <button type="button" class="btn ${have === total ? "" : "btn-primary"}" ${have === total ? "disabled" : ""}>
+      ${have === total ? "追加ずみ" : have ? `残り${total - have}語を追加` : "追加する"}
+    </button>`;
+  row.querySelector("button").addEventListener("click", () => {
+    const r = addWordPack(pack);
+    $("pack-result").textContent =
+      `${name}を ${r.added}語 追加しました。` + (r.kept ? `（すでにあった ${r.kept}語 はそのまま）` : "");
+    $("pack-result").hidden = false;
+    renderPacks();
+  });
+  return row;
+}
+
 function renderPacks() {
   const box = $("pack-list");
   box.innerHTML = "";
   for (const pack of WORD_PACKS) {
-    const total = pack.words.length;
-    const have = pack.words.filter(([en]) => findWordByEn(en, null)).length;
-    const row = document.createElement("div");
-    row.className = "pack-row";
-    row.dataset.pack = pack.key;
-    row.innerHTML = `
-      <span class="pack-name">${pack.title}（${total}語）</span>
-      <button type="button" class="btn ${have === total ? "" : "btn-primary"}" ${have === total ? "disabled" : ""}>
-        ${have === total ? "追加ずみ" : have ? `残り${total - have}語を追加` : "追加する"}
-      </button>`;
-    row.querySelector("button").addEventListener("click", () => {
-      const r = addWordPack(pack);
-      const name = pack.title.replace(/<[^>]+>/g, "");
-      $("pack-result").textContent =
-        `${name}を ${r.added}語 追加しました。` + (r.kept ? `（すでにあった ${r.kept}語 はそのまま）` : "");
-      $("pack-result").hidden = false;
-      renderPacks();
-    });
-    box.appendChild(row);
+    const name = pack.title.replace(/<[^>]+>/g, "");
+    box.appendChild(packRow(pack, pack.key, pack.title, name));
+    if (!pack.categories) continue;
+    // 小学生の単語は分類ごとにも追加できる
+    const sub = document.createElement("div");
+    sub.className = "pack-sub";
+    for (const c of pack.categories) {
+      const part = { grade: pack.grade, words: c.words };
+      sub.appendChild(packRow(part, `${pack.key}:${c.key}`, c.name, `小学生の「${c.name}」`));
+    }
+    box.appendChild(sub);
   }
 }
 
+// ---------------------------------------------------------------
+// ユーザー
+// ---------------------------------------------------------------
+function renderUsers() {
+  const ul = $("user-list");
+  ul.innerHTML = "";
+  for (const u of users.list) {
+    const li = document.createElement("li");
+    li.className = "user-row" + (u.id === users.current ? " is-current" : "");
+    li.innerHTML = `<span class="user-row-name"></span>`;
+    li.querySelector(".user-row-name").textContent = u.name;
+    if (u.id === users.current) {
+      li.insertAdjacentHTML("beforeend", `<span class="user-now">今のユーザー</span>`);
+    } else {
+      li.insertAdjacentHTML("beforeend", `
+        <button type="button" class="btn btn-primary" data-act="switch">切りかえ</button>
+        <button type="button" class="btn btn-ghost" data-act="delete">削除</button>`);
+      li.querySelector('[data-act="switch"]').addEventListener("click", () => changeUser(u.id));
+      li.querySelector('[data-act="delete"]').addEventListener("click", () => {
+        if (!confirm(`「${u.name}」を削除しますか？ このユーザーの単語帳と学習の記録が消えます。`)) return;
+        deleteUser(u.id);
+        renderUsers();
+      });
+    }
+    ul.appendChild(li);
+  }
+  $("user-rename").value = currentUser().name;
+}
+
+function changeUser(id) {
+  session = null;
+  switchUser(id);
+  applyKeyboardMode();
+  show("home");
+  // そのユーザーの控えも確かめる（localStorage が前の状態にもどっていたら控えからもどす）
+  checkStorage()
+    .then((restored) => {
+      if (restored) rerender();
+    })
+    .catch(() => {});
+}
+
+$("user-rename-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("user-rename").value.trim();
+  if (!name) return;
+  renameUser(users.current, name);
+  renderUserChip();
+  renderUsers();
+});
+
+$("user-add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("user-add-name").value.trim();
+  if (!name) return;
+  if (users.list.some((u) => u.name === name)) {
+    alert(`「${name}」はもういます。ちがう名前にしてください。`);
+    return;
+  }
+  $("user-add-name").value = "";
+  changeUser(addUser(name));
+});
+
+$("user-chip").addEventListener("click", () => {
+  if (session && !confirm("学習をやめて、ユーザーの画面を開きますか？")) return;
+  session = null;
+  show("settings");
+  $("users-panel").scrollIntoView({ block: "start" });
+});
+
 function renderSettings() {
   const s = db.settings;
+  renderUsers();
   renderSaveStatus();
   renderPacks();
   $("goal-new").textContent = s.newPerDay;
@@ -908,7 +998,7 @@ function renderSaveStatus() {
 $("backup-save").addEventListener("click", () => {
   // 画面が持っている記録ではなく、保存されている最新の記録を書き出す
   db = loadDB();
-  downloadText(`eitango-backup-${todayStr()}.json`, JSON.stringify(db), "application/json");
+  downloadText(`eitango-backup-${currentUser().name}-${todayStr()}.json`, JSON.stringify(db), "application/json");
 });
 $("backup-load").addEventListener("click", () => $("backup-file").click());
 $("backup-file").addEventListener("change", async (e) => {
@@ -925,7 +1015,7 @@ $("backup-file").addEventListener("change", async (e) => {
     alert("このファイルは英単語ノートのバックアップではないようです。");
     return;
   }
-  if (!confirm(`バックアップ（${data.words.length}語）で、今の単語帳と記録を置きかえますか？`)) return;
+  if (!confirm(`バックアップ（${data.words.length}語）で、「${currentUser().name}」の単語帳と記録を置きかえますか？`)) return;
   localStorage.setItem(STORE_KEY, JSON.stringify(data));
   db = loadDB();
   saveDB();
@@ -991,7 +1081,17 @@ show("home");
 // 2か所で開いていると、古い記録を持ったままの画面があとで保存したときに、
 // もう一方で学習した分を上書きして消してしまうため。
 function reloadDB() {
+  // ほかの画面でユーザーが足されたり名前が変わったりしていれば読みなおす。
+  // この画面のユーザーはそのまま（消されていたら、保存されている今のユーザーにする）
+  const saved = readUsers();
+  if (saved) {
+    const mine = users.current;
+    users = saved;
+    if (users.list.some((u) => u.id === mine)) users.current = mine;
+    STORE_KEY = storeKeyFor(users.current);
+  }
   db = loadDB();
+  renderUserChip();
   rerender();
 }
 
@@ -1003,7 +1103,7 @@ function rerender() {
 
 // 別のタブや画面が保存したとき
 window.addEventListener("storage", (e) => {
-  if (e.key === STORE_KEY || e.key === null) reloadDB();
+  if (e.key === STORE_KEY || e.key === USERS_KEY || e.key === null) reloadDB();
 });
 // アプリを前に出したとき（裏にいる間は storage の知らせが届かないことがある）。
 // ホーム画面に置いたまま次の日に開いたときも、ここで今日の数字に直る
@@ -1017,7 +1117,10 @@ window.addEventListener("pageshow", (e) => {
 // 控えの保存先を確かめる。localStorage が前の状態にもどっていたら控えからもどす
 const storageReady = checkStorage()
   .then((restored) => {
-    if (restored) rerender();
+    if (restored) {
+      renderUserChip();
+      rerender();
+    }
   })
   .catch(() => {});
 
