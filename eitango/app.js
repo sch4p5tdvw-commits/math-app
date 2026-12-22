@@ -986,12 +986,14 @@ function renderVoiceList() {
   sel.innerHTML = "";
   const auto = document.createElement("option");
   auto.value = "";
-  auto.textContent = "おまかせ（アメリカ英語）";
+  const best = Speech.pickVoice("");
+  auto.textContent = best ? `おまかせ（いま：${best.name}）` : "おまかせ";
   sel.appendChild(auto);
+  // よさそうな順。★はプレミアム・拡張（高音質）の声
   for (const v of Speech.voices) {
     const o = document.createElement("option");
     o.value = v.voiceURI;
-    o.textContent = `${v.name}（${v.lang}）`;
+    o.textContent = `${isHighQualityVoice(v) ? "★ " : ""}${v.name}（${v.lang}）`;
     sel.appendChild(o);
   }
   sel.value = db.settings.voiceURI;

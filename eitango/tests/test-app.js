@@ -759,6 +759,29 @@ function check(name, ok, detail) {
   check("今のユーザーは削除できない", (await p.locator('.user-row.is-current [data-act="delete"]').count()) === 0);
   await p.click('.tab[data-view="home"]');
 
+  // --- 声の選び方 ---
+  const voiceOrder = await p.evaluate(() => {
+    const v = (name, lang, voiceURI, localService = true) => ({ name, lang, voiceURI: voiceURI || name, localService });
+    const ipad = [
+      v("Albert", "en-US"), v("Bad News", "en-US"), v("Zarvox", "en-US"), v("Eddy (English (US))", "en-US"),
+      v("Fred", "en-US"), v("Daniel", "en-GB"), v("Samantha", "en-US", "com.apple.voice.compact.en-US.Samantha"),
+      v("Ava (Premium)", "en-US", "com.apple.voice.premium.en-US.Ava"), v("Kyoko", "ja-JP"),
+      v("Zoe (Enhanced)", "en-US", "com.apple.voice.enhanced.en-US.Zoe"),
+    ];
+    return rankVoices(ipad).map((x) => x.name);
+  });
+  check("高音質の声を先に、変わった声と英語以外は外す",
+    JSON.stringify(voiceOrder) === JSON.stringify(["Ava (Premium)", "Zoe (Enhanced)", "Samantha", "Daniel"]), JSON.stringify(voiceOrder));
+  check("変わった声しかないときは残す", await p.evaluate(() =>
+    rankVoices([{ name: "Albert", lang: "en-US", voiceURI: "a" }]).length === 1));
+  check("おまかせはいちばん上の声", await p.evaluate(() => {
+    const keep = Speech.voices;
+    Speech.voices = rankVoices([{ name: "Fred", lang: "en-US", voiceURI: "f" }, { name: "Samantha", lang: "en-US", voiceURI: "s" }]);
+    const ok = Speech.pickVoice("").name === "Samantha" && Speech.pickVoice("f").name === "Samantha" && Speech.pickVoice("s").name === "Samantha";
+    Speech.voices = keep;
+    return ok;
+  }));
+
   // --- オフライン ---
   await p.goto(URL);
   await p.evaluate(() => navigator.serviceWorker.ready);
