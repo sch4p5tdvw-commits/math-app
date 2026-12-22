@@ -709,11 +709,15 @@ function check(name, ok, detail) {
   check("名前を変える", (await p.textContent("#user-name")) === "あね" && (await p.evaluate(() => currentUser().name === "あね")));
   const firstJson = await p.evaluate(() => localStorage.getItem("eitango-v1"));
 
+  const primary = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim());
+  check("最初のユーザーは前と同じ青", (await primary()) === "#2b5fab" && (await p.evaluate(() => currentUser().color === "blue")));
   await p.fill("#user-add-name", "いもうと");
   await p.click('#user-add-form button[type="submit"]');
   await p.evaluate(() => new Promise((r) => setTimeout(r, 200)));
   check("新しいユーザーに切りかわる", (await p.textContent("#user-name")) === "いもうと" && (await p.isVisible("#view-home"))
     && (await p.evaluate(() => users.list.length === 2 && STORE_KEY !== "eitango-v1")));
+  check("新しいユーザーは別の色になる", (await primary()) !== "#2b5fab"
+    && (await p.evaluate(() => users.list[1].color !== users.list[0].color)));
   check("新しいユーザーはサンプルから", await p.evaluate(() =>
     db.words.length === SAMPLE_WORDS.length && Object.values(db.log).every((d) => !d.count)));
   await p.click('[data-scope="today"]');
@@ -738,6 +742,16 @@ function check(name, ok, detail) {
   await p.click('.user-row:not(.is-current) [data-act="switch"]');
   check("もとのユーザーにもどすと前の記録", (await p.textContent("#user-name")) === "あね"
     && (await p.evaluate(() => db.words.length === 1 && db.log["2026-11-30"].count === 3)));
+  check("もどすと色ももどる", (await primary()) === "#2b5fab");
+  await p.click('.tab[data-view="settings"]');
+  await p.click('#user-colors [data-color="pink"]');
+  check("色を選べる", (await primary()) === "#b8336e"
+    && (await p.evaluate(() => JSON.parse(localStorage.getItem(USERS_KEY)).list[0].color === "pink"))
+    && (await p.getAttribute('meta[name="theme-color"]', "content")) === "#b8336e"
+    && (await p.locator('#user-colors .is-on').getAttribute("data-color")) === "pink");
+  await p.reload();
+  await p.evaluate(() => storageReady);
+  check("開きなおしても色はそのまま", (await primary()) === "#b8336e");
   const imoutoKey = await p.evaluate(() => storeKeyFor(users.list[1].id));
   await p.click('.tab[data-view="settings"]');
   await p.click('.user-row:not(.is-current) [data-act="delete"]');

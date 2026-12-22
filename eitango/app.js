@@ -26,6 +26,19 @@ const FOCUS_VIEWS = ["study", "edit"];
 
 function renderUserChip() {
   $("user-name").textContent = currentUser().name;
+  applyTheme();
+}
+
+// 今のユーザーの色を画面全体に
+function applyTheme() {
+  const t = themeOf(currentUser());
+  const root = document.documentElement.style;
+  root.setProperty("--primary", t.primary);
+  root.setProperty("--primary-dark", t.dark);
+  root.setProperty("--primary-soft", t.soft);
+  root.setProperty("--primary-mid", t.mid);
+  root.setProperty("--bg", t.bg);
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", t.primary);
 }
 
 function show(view) {
@@ -875,7 +888,7 @@ function renderUsers() {
   for (const u of users.list) {
     const li = document.createElement("li");
     li.className = "user-row" + (u.id === users.current ? " is-current" : "");
-    li.innerHTML = `<span class="user-row-name"></span>`;
+    li.innerHTML = `<span class="user-dot" style="background:${themeOf(u).primary}"></span><span class="user-row-name"></span>`;
     li.querySelector(".user-row-name").textContent = u.name;
     if (u.id === users.current) {
       li.insertAdjacentHTML("beforeend", `<span class="user-now">今のユーザー</span>`);
@@ -893,6 +906,24 @@ function renderUsers() {
     ul.appendChild(li);
   }
   $("user-rename").value = currentUser().name;
+  // 今のユーザーの色を選ぶ
+  const box = $("user-colors");
+  box.innerHTML = "";
+  for (const t of THEMES) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "color-swatch" + (t.key === themeOf(currentUser()).key ? " is-on" : "");
+    b.style.background = t.primary;
+    b.dataset.color = t.key;
+    b.setAttribute("aria-label", t.name);
+    b.title = t.name;
+    b.addEventListener("click", () => {
+      setUserColor(users.current, t.key);
+      renderUserChip();
+      renderUsers();
+    });
+    box.appendChild(b);
+  }
 }
 
 function changeUser(id) {

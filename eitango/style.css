@@ -6,6 +6,9 @@
   --line: #d9e0ec;
   --primary: #2b5fab;
   --primary-dark: #1f4a8a;
+  /* ユーザーの色で変わる。--primary-soft はうすい地の色、--primary-mid はグラフの色 */
+  --primary-soft: #e8f0fb;
+  --primary-mid: #9db8e2;
   --good: #2e9d5b;
   --bad: #e0663f;
   --danger: #c0392b;
@@ -72,7 +75,17 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   border: 2px solid var(--line);
   border-radius: 12px;
 }
-.user-row.is-current { border-color: var(--primary); background: #eef3fb; }
+.user-row.is-current { border-color: var(--primary); background: var(--primary-soft); }
+.user-dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.color-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.color-swatch {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.color-swatch.is-on { box-shadow: 0 0 0 3px var(--ink); }
 .user-row-name { flex: 1; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
 .user-row .btn { min-height: 44px; padding: 8px 12px; }
 .user-now { color: var(--primary); font-weight: 700; font-size: 0.9rem; }
@@ -172,7 +185,7 @@ textarea.input { resize: vertical; }
 .home-line { margin: 0 0 8px; color: var(--sub); }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
 .stat {
-  background: #f3f6fb;
+  background: var(--bg);
   border-radius: 14px;
   padding: 12px 6px;
   display: flex;
@@ -192,7 +205,7 @@ textarea.input { resize: vertical; }
 .week-day { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .week-n { font-size: 0.75rem; color: var(--sub); min-height: 1em; }
 .week-bar { width: 100%; max-width: 28px; height: 56px; background: #eef2f8; border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
-.week-fill { width: 100%; background: #9db8e2; }
+.week-fill { width: 100%; background: var(--primary-mid); }
 .week-day.is-today .week-fill { background: var(--primary); }
 .week-label { font-size: 0.75rem; color: var(--sub); font-weight: 700; }
 .week-day.is-today .week-label { color: var(--primary); }
@@ -214,7 +227,7 @@ textarea.input { resize: vertical; }
   min-height: 84px;
   row-gap: 2px;
 }
-.btn-mode-ja2en { background: #e8f0fb; color: var(--primary-dark); }
+.btn-mode-ja2en { background: var(--primary-soft); color: var(--primary-dark); }
 .btn-mode-en2ja { background: #f1e9f8; color: #5f2f8f; }
 .mode-icon { grid-area: icon; font-size: 2rem; line-height: 1; }
 .mode-name { grid-area: name; font-size: 1.3rem; }
@@ -377,7 +390,7 @@ textarea.input { resize: vertical; }
   gap: 4px;
   -webkit-tap-highlight-color: transparent;
 }
-.example:active { background: #eef3fb; }
+.example:active { background: var(--primary-soft); }
 .ex-en { font-size: 1.1rem; line-height: 1.5; color: var(--ink); }
 .ex-tap { font-size: 0.8rem; color: var(--primary); font-weight: 700; }
 .ex-ja { font-size: 1rem; color: var(--primary-dark); font-weight: 700; line-height: 1.5; }
