@@ -10,12 +10,38 @@ function storeKeyFor(id) {
   return id === FIRST_USER ? "eitango-v1" : `eitango-v1:${id}`;
 }
 
+// ユーザーごとのテーマの色。まちがって別の人の記録で勉強しないよう、画面全体の色で区別する。
+// どれも白い文字が読める濃さにしてある（コントラスト比 5 以上）
+const THEMES = [
+  { key: "blue", name: "青", primary: "#2b5fab", dark: "#1f4a8a", soft: "#e8f0fb", mid: "#9db8e2", bg: "#f3f6fb" },
+  { key: "pink", name: "ピンク", primary: "#b8336e", dark: "#8f2554", soft: "#fbe8f1", mid: "#e2a3bf", bg: "#fbf3f7" },
+  { key: "green", name: "緑", primary: "#277445", dark: "#1c5733", soft: "#e5f3ea", mid: "#9fcdb0", bg: "#f2f8f4" },
+  { key: "orange", name: "オレンジ", primary: "#b4501a", dark: "#8a3c12", soft: "#fbeee5", mid: "#e3b394", bg: "#fbf5f0" },
+  { key: "purple", name: "むらさき", primary: "#6a46b0", dark: "#50338c", soft: "#efe9fa", mid: "#bba6e0", bg: "#f6f3fb" },
+  { key: "teal", name: "青緑", primary: "#1b6f80", dark: "#14535f", soft: "#e3f2f5", mid: "#9cc9d3", bg: "#f1f7f9" },
+];
+
+function themeOf(user) {
+  return THEMES.find((t) => t.key === (user && user.color)) || THEMES[0];
+}
+
+// 色が決まっていないユーザーに、ほかの人が使っていない色をあてる（最初のユーザーは前と同じ青）
+function nextColor(list) {
+  const used = new Set(list.map((u) => u.color).filter(Boolean));
+  return (THEMES.find((t) => !used.has(t.key)) || THEMES[list.length % THEMES.length]).key;
+}
+
+function fillColors(data) {
+  for (const u of data.list) if (!u.color) u.color = nextColor(data.list);
+  return data;
+}
+
 function readUsers() {
   try {
     const data = JSON.parse(localStorage.getItem(USERS_KEY));
     if (data && Array.isArray(data.list) && data.list.length) {
       if (!data.list.some((u) => u.id === data.current)) data.current = data.list[0].id;
-      return data;
+      return fillColors(data);
     }
   } catch (e) {
     // 読めなければ最初のユーザーだけにする
@@ -24,7 +50,7 @@ function readUsers() {
 }
 
 function defaultUsers() {
-  return { list: [{ id: FIRST_USER, name: "ユーザー1" }], current: FIRST_USER, rev: 0 };
+  return { list: [{ id: FIRST_USER, name: "ユーザー1", color: THEMES[0].key }], current: FIRST_USER, rev: 0 };
 }
 
 let users = readUsers() || defaultUsers();
@@ -56,9 +82,16 @@ function switchUser(id) {
 
 function addUser(name) {
   const id = "u" + newId();
-  users.list.push({ id, name });
+  users.list.push({ id, name, color: nextColor(users.list) });
   saveUsers();
   return id;
+}
+
+function setUserColor(id, color) {
+  const u = users.list.find((x) => x.id === id);
+  if (!u || !THEMES.some((t) => t.key === color)) return;
+  u.color = color;
+  saveUsers();
 }
 
 function renameUser(id, name) {
@@ -272,7 +305,7 @@ async function checkStorage() {
     const saved = JSON.parse((await idbGet(USERS_KEY)) || "null");
     const lsUsers = readUsers();
     if (saved && Array.isArray(saved.list) && saved.list.length && (!lsUsers || (saved.rev || 0) > (lsUsers.rev || 0))) {
-      users = saved;
+      users = fillColors(saved);
       if (!users.list.some((u) => u.id === users.current)) users.current = users.list[0].id;
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
       if (storeKeyFor(users.current) !== STORE_KEY) {
