@@ -984,20 +984,28 @@ function renderSettings() {
 function renderVoiceList() {
   const sel = $("set-voice");
   sel.innerHTML = "";
-  const auto = document.createElement("option");
-  auto.value = "";
-  const best = Speech.pickVoice("");
-  auto.textContent = best ? `おまかせ（いま：${best.name}）` : "おまかせ";
-  sel.appendChild(auto);
-  // よさそうな順。★はプレミアム・拡張（高音質）の声
+  Speech.refresh();
+  // Samantha か Alex があれば、その2つだけを並べる。選んでいなければ Samantha
+  const onlyChosen = Speech.voices.length > 0 && Speech.voices.every((v) => chosenVoiceInfo(v));
+  if (!onlyChosen) {
+    const auto = document.createElement("option");
+    auto.value = "";
+    const best = Speech.pickVoice("");
+    auto.textContent = best ? `おまかせ（いま：${best.name}）` : "おまかせ";
+    sel.appendChild(auto);
+  }
   for (const v of Speech.voices) {
     const o = document.createElement("option");
     o.value = v.voiceURI;
-    o.textContent = `${isHighQualityVoice(v) ? "★ " : ""}${v.name}（${v.lang}）`;
+    o.textContent = voiceLabel(v);
     sel.appendChild(o);
   }
-  sel.value = db.settings.voiceURI;
-  if (sel.value !== db.settings.voiceURI) sel.value = "";
+  const using = Speech.pickVoice(db.settings.voiceURI);
+  sel.value = db.settings.voiceURI && !Speech.isMissing(db.settings.voiceURI) ? db.settings.voiceURI : onlyChosen && using ? using.voiceURI : "";
+  // 前に選んだ声がこの端末にないとき
+  const missing = Speech.isMissing(db.settings.voiceURI);
+  $("voice-missing").hidden = !missing;
+  if (missing) $("voice-missing").textContent = `選んでいた声が見つからないので、いまは ${using ? using.name : "端末の声"} で読んでいます。`;
   $("speech-unsupported").hidden = Speech.supported;
 }
 

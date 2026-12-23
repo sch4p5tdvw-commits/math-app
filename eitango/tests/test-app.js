@@ -763,24 +763,69 @@ function check(name, ok, detail) {
   const voiceOrder = await p.evaluate(() => {
     const v = (name, lang, voiceURI, localService = true) => ({ name, lang, voiceURI: voiceURI || name, localService });
     const ipad = [
-      v("Albert", "en-US"), v("Bad News", "en-US"), v("Zarvox", "en-US"), v("Eddy (English (US))", "en-US"),
-      v("Fred", "en-US"), v("Daniel", "en-GB"), v("Samantha", "en-US", "com.apple.voice.compact.en-US.Samantha"),
-      v("Ava (Premium)", "en-US", "com.apple.voice.premium.en-US.Ava"), v("Kyoko", "ja-JP"),
-      v("Zoe (Enhanced)", "en-US", "com.apple.voice.enhanced.en-US.Zoe"),
+      v("Albert", "en-US"), v("Bad News", "en-US"), v("Eddy (English (US))", "en-US"), v("Fred", "en-US"),
+      v("Daniel", "en-GB"), v("Alex", "en-US", "com.apple.speech.voice.Alex"), v("Kyoko", "ja-JP"),
+      v("Samantha", "en-US", "com.apple.voice.compact.en-US.Samantha"), v("Aaron", "en-US"),
     ];
-    return rankVoices(ipad).map((x) => x.name);
+    // Samantha も Alex もない端末
+    const other = [v("Albert", "en-US"), v("Daniel", "en-GB"), v("Ava (Premium)", "en-US", "com.apple.voice.premium.en-US.Ava"),
+      v("Zoe (Enhanced)", "en-US", "com.apple.voice.enhanced.en-US.Zoe"), v("Kyoko", "ja-JP")];
+    return { ipad: rankVoices(ipad).map((x) => x.name), other: rankVoices(other).map((x) => x.name),
+      labels: rankVoices(ipad).map(voiceLabel) };
   });
-  check("高音質の声を先に、変わった声と英語以外は外す",
-    JSON.stringify(voiceOrder) === JSON.stringify(["Ava (Premium)", "Zoe (Enhanced)", "Samantha", "Daniel"]), JSON.stringify(voiceOrder));
+  check("Samantha と Alex の2つだけ使う（Samantha が先）", JSON.stringify(voiceOrder.ipad) === JSON.stringify(["Samantha", "Alex"]),
+    JSON.stringify(voiceOrder.ipad));
+  check("一覧に女性・男性を出す", JSON.stringify(voiceOrder.labels) === JSON.stringify(["Samantha（女性・アメリカ英語）", "Alex（男性・アメリカ英語）"]));
+  check("どちらもない端末では自然な声を先に、変わった声と英語以外は外す",
+    JSON.stringify(voiceOrder.other) === JSON.stringify(["Ava (Premium)", "Zoe (Enhanced)", "Daniel"]), JSON.stringify(voiceOrder.other));
   check("変わった声しかないときは残す", await p.evaluate(() =>
     rankVoices([{ name: "Albert", lang: "en-US", voiceURI: "a" }]).length === 1));
-  check("おまかせはいちばん上の声", await p.evaluate(() => {
+  check("選んだ声で読む・なければ Samantha", await p.evaluate(() => {
     const keep = Speech.voices;
-    Speech.voices = rankVoices([{ name: "Fred", lang: "en-US", voiceURI: "f" }, { name: "Samantha", lang: "en-US", voiceURI: "s" }]);
-    const ok = Speech.pickVoice("").name === "Samantha" && Speech.pickVoice("f").name === "Samantha" && Speech.pickVoice("s").name === "Samantha";
+    Speech.voices = rankVoices([{ name: "Fred", lang: "en-US", voiceURI: "f" }, { name: "Samantha", lang: "en-US", voiceURI: "s" },
+      { name: "Alex", lang: "en-US", voiceURI: "x" }]);
+    const ok = Speech.pickVoice("").name === "Samantha" && Speech.pickVoice("x").name === "Alex"
+      && Speech.pickVoice("f").name === "Samantha" && Speech.isMissing("f") && !Speech.isMissing("x") && !Speech.isMissing("");
     Speech.voices = keep;
     return ok;
   }));
+  check("開いた直後でも声の一覧を読みなおす", await p.evaluate(() => {
+    const keepVoices = Speech.voices, keepSupported = Speech.supported, keepGet = speechSynthesis.getVoices;
+    Speech.voices = [];
+    Speech.supported = true;
+    speechSynthesis.getVoices = () => [{ name: "Alex", lang: "en-US", voiceURI: "x" }];
+    const got = Speech.pickVoice("x");
+    speechSynthesis.getVoices = keepGet;
+    Speech.voices = keepVoices;
+    Speech.supported = keepSupported;
+    return got && got.name === "Alex";
+  }));
+
+  // 設定の一覧（Samantha と Alex がある端末を作って確かめる）
+  await p.evaluate(() => {
+    // 作り物の声では読み上げられないので、この間は読み上げを止めておく
+    window.__keepVoices = Speech.voices;
+    window.__keepSpeak = Speech.speak;
+    Speech.speak = () => {};
+    Speech.voices = rankVoices([{ name: "Samantha", lang: "en-US", voiceURI: "s" }, { name: "Alex", lang: "en-US", voiceURI: "x" },
+      { name: "Daniel", lang: "en-GB", voiceURI: "d" }]);
+    db.settings.voiceURI = "";
+  });
+  await p.click('.tab[data-view="settings"]');
+  const opts = await p.$$eval("#set-voice option", (os) => os.map((o) => o.textContent));
+  check("設定の声は Samantha と Alex だけ", JSON.stringify(opts) === JSON.stringify(["Samantha（女性・アメリカ英語）", "Alex（男性・アメリカ英語）"])
+    && (await p.inputValue("#set-voice")) === "s", JSON.stringify(opts));
+  await p.selectOption("#set-voice", "x");
+  check("Alex を選ぶと覚える", await p.evaluate(() => db.settings.voiceURI === "x"));
+  await p.evaluate(() => { db.settings.voiceURI = "gone"; renderSettings(); });
+  check("選んだ声がないと知らせる", (await p.isVisible("#voice-missing")) && (await p.textContent("#voice-missing")).includes("Samantha"));
+  await p.evaluate(() => {
+    db.settings.voiceURI = "";
+    saveDB();
+    Speech.voices = window.__keepVoices;
+    Speech.speak = window.__keepSpeak;
+  });
+  await p.click('.tab[data-view="home"]');
 
   // --- オフライン ---
   await p.goto(URL);

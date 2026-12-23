@@ -21,11 +21,34 @@ function voiceScore(v) {
   return score;
 }
 
-// 英語の声を、よさそうな順に。変わった声は外す（それしかないときは残す）
+// 使う声。アメリカ英語の Samantha（女性）と Alex（男性）のどちらかだけにする。
+// 同じ声で聞きつづけたほうが発音を覚えやすいので、ほかの声はまぜない
+const CHOSEN_VOICES = [
+  { name: /^Samantha\b/i, label: "Samantha（女性・アメリカ英語）" },
+  { name: /^Alex\b/i, label: "Alex（男性・アメリカ英語）" },
+];
+
+function chosenVoiceInfo(v) {
+  return CHOSEN_VOICES.find((c) => c.name.test(v.name) && /^en[-_]US/i.test(v.lang)) || null;
+}
+
+// 使える声を、よさそうな順に。
+// Samantha か Alex があればその2つだけ（それぞれいちばんよい1つ。Samantha が先）。
+// どちらもない端末では、変わった声を外した英語の声（それしかないときは残す）
 function rankVoices(list) {
   const en = list.filter((v) => /^en[-_]/i.test(v.lang));
+  const byScore = (a, b) => voiceScore(b) - voiceScore(a);
+  const chosen = CHOSEN_VOICES.map((c) => en.filter((v) => chosenVoiceInfo(v) === c).sort(byScore)[0]).filter(Boolean);
+  if (chosen.length) return chosen;
   const usable = en.filter((v) => !ODD_VOICES.test(v.name));
-  return (usable.length ? usable : en).slice().sort((a, b) => voiceScore(b) - voiceScore(a));
+  return (usable.length ? usable : en).slice().sort(byScore);
+}
+
+// 一覧に出す名前
+function voiceLabel(v) {
+  const c = chosenVoiceInfo(v);
+  if (c) return c.label;
+  return `${isHighQualityVoice(v) ? "★ " : ""}${v.name}（${v.lang}）`;
 }
 
 // プレミアム・拡張の声か（一覧で★をつける）
@@ -47,8 +70,21 @@ const Speech = {
     speechSynthesis.addEventListener("voiceschanged", load);
   },
 
-  // 選んだ声があればそれ、なければ（おまかせ）いちばんよさそうな声
+  // 声の一覧を読みなおす。開いた直後は一覧が届いていないことがあり、そのまま読むと
+  // 端末の標準の声になって、あとから選んだ声に切りかわってしまう。
+  // iPhone・iPad は最初の読み上げをタップの中でしか許さないので、待たずにその場で読みなおす
+  refresh() {
+    if (this.supported && this.voices.length === 0) this.voices = rankVoices(speechSynthesis.getVoices());
+  },
+
+  // 選んだ声が、この端末で見つからないか（一覧が届いてから判断する）
+  isMissing(preferredURI) {
+    return !!preferredURI && this.voices.length > 0 && !this.voices.some((v) => v.voiceURI === preferredURI);
+  },
+
+  // 選んだ声があればそれ、なければいちばんよさそうな声（Samantha か Alex があれば Samantha）
   pickVoice(preferredURI) {
+    this.refresh();
     if (preferredURI) {
       const v = this.voices.find((x) => x.voiceURI === preferredURI);
       if (v) return v;
